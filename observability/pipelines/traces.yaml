@@ -1,0 +1,132 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317, max_recv_msg_size_mib: 16 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+
+  k8sattributes:
+    auth_type: serviceAccount
+    passthrough: false
+    extract:
+      metadata:
+        - k8s.namespace.name
+        - k8s.deployment.name
+        - k8s.pod.name
+        - k8s.pod.uid
+        - k8s.node.name
+      labels:
+        - tag_name: app.kubernetes.io/name
+          key: app.kubernetes.io/name
+          from: pod
+        - tag_name: platform.runtime/tier
+          key: platform.runtime/tier
+          from: pod
+
+  resource:
+    attributes:
+      - { key: k8s.cluster.name, value: "${env:CLUSTER_NAME}", action: upsert }
+      - { key: deployment.environment, value: "${env:DEPLOYMENT_ENVIRONMENT}", action: upsert }
+      - { key: cloud.provider, value: "${env:CLOUD_PROVIDER}", action: upsert }
+      - { key: cloud.region, value: "${env:CLOUD_REGION}", action: upsert }
+
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 100000
+    expected_new_traces_per_sec: 200
+    policies:
+      - name: errors-always
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+
+      - name: slow-always
+        type: latency
+        latency:
+          threshold_ms: 1000
+
+      - name: synthetic-always
+        type: string_attribute
+        string_attribute:
+          key: platform.runtime/synthetic
+          values: ["true"]
+
+      - name: per-service-rate-limit
+        type: composite
+        composite:
+          max_total_spans_per_second: 1000
+          policy_order: [service-tig, service-oms, service-rtr, service-ocp, service-irg]
+          composite_sub_policy:
+            - name: service-tig
+              type: string_attribute
+              string_attribute:
+                key: service.name
+                values: [telemetry-ingestion-gateway]
+            - name: service-oms
+              type: string_attribute
+              string_attribute:
+                key: service.name
+                values: [onboarding-metadata-service]
+            - name: service-rtr
+              type: string_attribute
+              string_attribute:
+                key: service.name
+                values: [runtime-trace-router]
+            - name: service-ocp
+              type: string_attribute
+              string_attribute:
+                key: service.name
+                values: [observability-control-plane]
+            - name: service-irg
+              type: string_attribute
+              string_attribute:
+                key: service.name
+                values: [identity-runtime-gateway]
+          rate_allocation:
+            - { policy: service-tig, percent: 35 }
+            - { policy: service-oms, percent: 20 }
+            - { policy: service-rtr, percent: 20 }
+            - { policy: service-ocp, percent: 15 }
+            - { policy: service-irg, percent: 10 }
+
+      - name: probabilistic-baseline
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 5
+
+  batch:
+    send_batch_size: 8192
+    send_batch_max_size: 16384
+    timeout: 5s
+
+exporters:
+  otlp/backend:
+    endpoint: ${env:BACKEND_OTLP_ENDPOINT}
+    tls:
+      insecure: ${env:BACKEND_OTLP_INSECURE}
+    sending_queue:
+      enabled: true
+      num_consumers: 8
+      queue_size: 5000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 60s
+      max_elapsed_time: 600s
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, resource, tail_sampling, batch]
+      exporters: [otlp/backend]
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888

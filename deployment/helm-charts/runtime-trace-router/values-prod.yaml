@@ -1,0 +1,31 @@
+replicaCount: 3
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    cpu: 4000m
+    memory: 2Gi
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 15
+  targetCPUUtilizationPercentage: 60
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 2
+serviceMonitor:
+  enabled: true
+  interval: 15s
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: runtime-trace-router
+          topologyKey: topology.kubernetes.io/zone
+config:
+  headSamplingProbability: 0.1
+  maxConcurrentStreams: 1024

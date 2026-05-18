@@ -1,0 +1,20 @@
+resource "azurerm_kubernetes_cluster" "this" {
+  name                = var.cluster_identifier
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  dns_prefix          = replace(var.cluster_identifier, "-", "")
+  kubernetes_version  = var.kubernetes_version
+
+  default_node_pool {
+    name           = var.default_node_pool.name
+    vm_size        = var.default_node_pool.vm_size
+    node_count     = var.default_node_pool.node_count
+    vnet_subnet_id = var.vnet_subnet_id
+  }
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  tags = local.base_tags
+}

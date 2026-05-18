@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "oms.fullname" . }}-config
+  labels:
+    {{- include "oms.labels" . | nindent 4 }}
+data:
+  log-level: {{ .Values.config.logLevel | quote }}
+  cache-ttl-seconds: {{ .Values.config.cacheTtlSeconds | quote }}
+  default-tenant-routing: {{ .Values.config.defaultTenantRouting | quote }}
+  otlp-exporter-endpoint: {{ .Values.otlp.exporterEndpoint | quote }}
+  identity-issuer: {{ .Values.identity.issuer | quote }}
+  identity-audience: {{ .Values.identity.audience | quote }}
+  identity-jwks-path: {{ .Values.identity.jwksPath | quote }}

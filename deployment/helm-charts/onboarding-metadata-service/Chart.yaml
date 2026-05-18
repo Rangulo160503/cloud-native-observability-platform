@@ -1,0 +1,16 @@
+apiVersion: v2
+name: onboarding-metadata-service
+description: |
+  Tenant + service onboarding, metadata catalog, routing rules. Exposes a REST
+  API consumed by the telemetry-ingestion-gateway (for tenant lookup) and the
+  observability-control-plane (for tenant-scoped config).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+maintainers:
+  - name: platform-engineering
+    email: platform-engineering@platform.invalid
+annotations:
+  platform.runtime/layer: application
+  platform.runtime/tier: control-plane
+  platform.runtime/namespace: platform-onboarding

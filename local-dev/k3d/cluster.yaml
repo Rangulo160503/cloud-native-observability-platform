@@ -1,0 +1,53 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+
+metadata:
+  name: platform-observability-runtime
+
+servers: 1
+agents: 2
+
+kubeAPI:
+  host: "0.0.0.0"
+  hostIP: "127.0.0.1"
+  hostPort: "6550"
+
+image: docker.io/rancher/k3s:v1.30.4-k3s1
+
+network: platform-observability-net
+
+token: platform-observability-token
+
+ports:
+  - port: 8080:80
+    nodeFilters: [loadbalancer]
+  - port: 8443:443
+    nodeFilters: [loadbalancer]
+  - port: 4317:31317
+    nodeFilters: [loadbalancer]
+  - port: 4318:31318
+    nodeFilters: [loadbalancer]
+
+registries:
+  create:
+    name: platform-observability-registry.localhost
+    host: "0.0.0.0"
+    hostPort: "5000"
+
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+    disableLoadbalancer: false
+    disableImageVolume: false
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true
+
+env:
+  - envVar: K3S_KUBECONFIG_MODE=644
+    nodeFilters: [server:*]

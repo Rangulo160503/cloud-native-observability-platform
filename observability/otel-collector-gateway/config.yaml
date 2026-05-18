@@ -1,0 +1,222 @@
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+  zpages:
+    endpoint: 0.0.0.0:55679
+  pprof:
+    endpoint: 0.0.0.0:1777
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+        max_recv_msg_size_mib: 16
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+
+  k8sattributes:
+    auth_type: serviceAccount
+    passthrough: false
+    extract:
+      metadata:
+        - k8s.namespace.name
+        - k8s.deployment.name
+        - k8s.statefulset.name
+        - k8s.daemonset.name
+        - k8s.cronjob.name
+        - k8s.job.name
+        - k8s.node.name
+        - k8s.pod.name
+        - k8s.pod.uid
+        - k8s.pod.start_time
+        - k8s.replicaset.name
+      labels:
+        - tag_name: app.kubernetes.io/name
+          key: app.kubernetes.io/name
+          from: pod
+        - tag_name: app.kubernetes.io/version
+          key: app.kubernetes.io/version
+          from: pod
+        - tag_name: platform.runtime/tier
+          key: platform.runtime/tier
+          from: pod
+        - tag_name: platform.runtime/owner
+          key: platform.runtime/owner
+          from: pod
+    pod_association:
+      - sources:
+          - from: resource_attribute
+            name: k8s.pod.ip
+      - sources:
+          - from: resource_attribute
+            name: k8s.pod.uid
+      - sources:
+          - from: connection
+
+  resource:
+    attributes:
+      - key: k8s.cluster.name
+        value: ${env:CLUSTER_NAME}
+        action: upsert
+      - key: deployment.environment
+        value: ${env:DEPLOYMENT_ENVIRONMENT}
+        action: upsert
+      - key: cloud.provider
+        value: ${env:CLOUD_PROVIDER}
+        action: upsert
+      - key: cloud.region
+        value: ${env:CLOUD_REGION}
+        action: upsert
+
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 100000
+    expected_new_traces_per_sec: 200
+
+    policies:
+      - name: errors-always
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+
+      - name: slow-always
+        type: latency
+        latency:
+          threshold_ms: 1000
+
+      - name: synthetic-always
+        type: string_attribute
+        string_attribute:
+          key: platform.runtime/synthetic
+          values: ["true"]
+
+      - name: per-service-rate-limit
+        type: composite
+        composite:
+          max_total_spans_per_second: 1000
+          policy_order:
+            - service-tig
+            - service-oms
+            - service-rtr
+            - service-ocp
+            - service-irg
+          composite_sub_policy:
+            - name: service-tig
+              type: and
+              and:
+                and_sub_policy:
+                  - name: tig-name
+                    type: string_attribute
+                    string_attribute:
+                      key: service.name
+                      values: [telemetry-ingestion-gateway]
+            - name: service-oms
+              type: and
+              and:
+                and_sub_policy:
+                  - name: oms-name
+                    type: string_attribute
+                    string_attribute:
+                      key: service.name
+                      values: [onboarding-metadata-service]
+            - name: service-rtr
+              type: and
+              and:
+                and_sub_policy:
+                  - name: rtr-name
+                    type: string_attribute
+                    string_attribute:
+                      key: service.name
+                      values: [runtime-trace-router]
+            - name: service-ocp
+              type: and
+              and:
+                and_sub_policy:
+                  - name: ocp-name
+                    type: string_attribute
+                    string_attribute:
+                      key: service.name
+                      values: [observability-control-plane]
+            - name: service-irg
+              type: and
+              and:
+                and_sub_policy:
+                  - name: irg-name
+                    type: string_attribute
+                    string_attribute:
+                      key: service.name
+                      values: [identity-runtime-gateway]
+          rate_allocation:
+            - policy: service-tig
+              percent: 35
+            - policy: service-oms
+              percent: 20
+            - policy: service-rtr
+              percent: 20
+            - policy: service-ocp
+              percent: 15
+            - policy: service-irg
+              percent: 10
+
+      - name: probabilistic-baseline
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 5
+
+  batch:
+    send_batch_size: 8192
+    send_batch_max_size: 16384
+    timeout: 5s
+
+exporters:
+  otlp/backend:
+    endpoint: ${env:BACKEND_OTLP_ENDPOINT}
+    tls:
+      insecure: ${env:BACKEND_OTLP_INSECURE}
+    sending_queue:
+      enabled: true
+      num_consumers: 8
+      queue_size: 5000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 60s
+      max_elapsed_time: 600s
+
+  debug:
+    verbosity: basic
+    sampling_initial: 5
+    sampling_thereafter: 200
+
+service:
+  extensions: [health_check, zpages, pprof]
+
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, resource, tail_sampling, batch]
+      exporters: [otlp/backend]
+
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, resource, batch]
+      exporters: [otlp/backend]
+
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, resource, batch]
+      exporters: [otlp/backend]
+
+  telemetry:
+    logs:
+      level: info
+      encoding: json
+    metrics:
+      address: 0.0.0.0:8888

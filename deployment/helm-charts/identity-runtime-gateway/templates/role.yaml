@@ -1,0 +1,28 @@
+{{- if .Values.rbac.create -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "irg.fullname" . }}
+  labels:
+    {{- include "irg.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: [{{ include "irg.realmImportConfigMap" . | quote }}]
+    verbs: ["get", "watch"]
+  {{- if and (ne .Values.db.vendor "dev-mem") (ne .Values.db.vendor "dev-file") }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.db.secretName | quote }}]
+    verbs: ["get", "watch"]
+  {{- end }}
+  {{- if .Values.admin.secretName }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.admin.secretName | quote }}]
+    verbs: ["get", "watch"]
+  {{- end }}
+  {{- with .Values.rbac.rules }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}

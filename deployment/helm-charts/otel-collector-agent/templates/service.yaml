@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "agent.fullname" . }}
+  labels:
+    {{- include "agent.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  internalTrafficPolicy: Local
+  ports:
+    - name: otlp-grpc
+      port: {{ .Values.service.otlpGrpcPort }}
+      targetPort: otlp-grpc
+      protocol: TCP
+      appProtocol: grpc
+    - name: otlp-http
+      port: {{ .Values.service.otlpHttpPort }}
+      targetPort: otlp-http
+      protocol: TCP
+      appProtocol: http
+    - name: internal-telemetry
+      port: {{ .Values.service.internalTelemetryPort }}
+      targetPort: internal-tel
+      protocol: TCP
+  selector:
+    {{- include "agent.selectorLabels" . | nindent 4 }}

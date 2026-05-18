@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base
+
+commonAnnotations:
+  platform.runtime/cluster-identifier: azure-aks-prod-weu
+  platform.runtime/cloud-provider: azure
+  platform.runtime/cloud-region: westeurope
+
+commonLabels:
+  platform.runtime/env: prod
+  platform.runtime/cloud: azure
+
+patches:
+  - path: cluster-defaults.yaml

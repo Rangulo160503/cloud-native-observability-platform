@@ -1,0 +1,18 @@
+apiVersion: v2
+name: otel-collector-agent
+description: |
+  OpenTelemetry Collector deployed as a DaemonSet — one pod per node.
+  Collects node-local telemetry (hostmetrics, kubeletstats, filelog,
+  k8s_events) plus accepts OTLP from local-pod applications.
+  Forwards everything to the per-cluster otel-collector-gateway.
+type: application
+version: 0.1.0
+appVersion: "0.111.0"
+maintainers:
+  - name: observability-engineering
+    email: observability-engineering@platform.invalid
+annotations:
+  platform.runtime/layer: observability
+  platform.runtime/tier: data-plane
+  platform.runtime/namespace: platform-otel-system
+  platform.runtime/workload-kind: DaemonSet

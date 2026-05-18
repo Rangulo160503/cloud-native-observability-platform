@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: otel-system
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/layer: deployment
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - component: otel-collector-agent
+                  chart: otel-collector-agent
+                - component: otel-collector-gateway
+                  chart: otel-collector-gateway
+          - clusters:
+              selector:
+                matchExpressions:
+                  - key: argocd.argoproj.io/secret-type
+                    operator: In
+                    values: [cluster]
+  template:
+    metadata:
+      name: '{{ .component }}-{{ index .metadata.labels "platform.runtime/env" }}-{{ .name }}'
+      labels:
+        app.kubernetes.io/name: '{{ .component }}'
+        app.kubernetes.io/part-of: platform-observability-runtime
+    spec:
+      project: platform-otel
+      source:
+        repoURL: https://github.com/<org>/platform-observability-runtime.git
+        targetRevision: main
+        path: 'deployment/helm-charts/{{ .chart }}'
+        helm:
+          valueFiles:
+            - 'values.yaml'
+            - 'values-{{ index .metadata.labels "platform.runtime/env" }}.yaml'
+      destination:
+        server: '{{ .server }}'
+        namespace: platform-otel-system
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

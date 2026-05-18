@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-identity
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/owner: platform-security
+spec:
+  description: |
+    identity-runtime-gateway (Keycloak-inspired). Highly restricted —
+    only the security team can sync.
+  sourceRepos:
+    - https://github.com/<org>/platform-observability-runtime.git
+  destinations:
+    - server: '*'
+      namespace: platform-identity
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - name: deployer
+      policies:
+        - p, proj:platform-identity:deployer, applications, sync, platform-identity/*, allow
+      groups:
+        - platform-security

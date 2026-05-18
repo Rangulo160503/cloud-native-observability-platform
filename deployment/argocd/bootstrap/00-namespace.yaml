@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    app.kubernetes.io/name: argocd
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/layer: deployment
+    platform.runtime/tier: control-plane
+    platform.runtime/owner: platform-engineering

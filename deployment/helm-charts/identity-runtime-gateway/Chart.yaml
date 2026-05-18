@@ -1,0 +1,17 @@
+apiVersion: v2
+name: identity-runtime-gateway
+description: |
+  Keycloak-based OIDC issuer for service-to-service authentication.
+  Issues audience-scoped JWTs (Client Credentials Grant). Realms + clients
+  are loaded from a ConfigMap-mounted import file (--import-realm).
+type: application
+version: 0.1.0
+appVersion: "26.0.5"
+maintainers:
+  - name: platform-security
+    email: platform-security@platform.invalid
+annotations:
+  platform.runtime/layer: identity
+  platform.runtime/tier: control-plane
+  platform.runtime/namespace: platform-identity
+  platform.runtime/workload-kind: Deployment

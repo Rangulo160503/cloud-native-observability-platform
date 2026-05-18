@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: identity
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/layer: deployment
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            platform.runtime/role: identity
+  template:
+    metadata:
+      name: 'identity-runtime-gateway-{{ index .metadata.labels "platform.runtime/env" }}-{{ .name }}'
+      labels:
+        app.kubernetes.io/name: identity-runtime-gateway
+        app.kubernetes.io/part-of: platform-observability-runtime
+    spec:
+      project: platform-identity
+      source:
+        repoURL: https://github.com/<org>/platform-observability-runtime.git
+        targetRevision: main
+        path: deployment/helm-charts/identity-runtime-gateway
+        helm:
+          valueFiles:
+            - 'values.yaml'
+            - 'values-{{ index .metadata.labels "platform.runtime/env" }}.yaml'
+      destination:
+        server: '{{ .server }}'
+        namespace: platform-identity
+      syncPolicy:
+        automated:
+          prune: false
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

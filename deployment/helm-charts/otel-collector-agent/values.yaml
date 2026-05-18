@@ -1,0 +1,192 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: otel/opentelemetry-collector-contrib
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+hostNetwork: false
+
+service:
+  type: ClusterIP
+  otlpGrpcPort: 4317
+  otlpHttpPort: 4318
+  internalTelemetryPort: 8888
+
+exporter:
+  endpoint: otel-collector-gateway.platform-otel-system.svc.cluster.local:4317
+  insecure: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+
+tolerations:
+  - operator: Exists
+    effect: NoSchedule
+  - operator: Exists
+    effect: NoExecute
+
+nodeSelector: {}
+affinity: {}
+
+hostPaths:
+  varLog:
+    enabled: true
+    path: /var/log
+  varLibDockerContainers:
+    enabled: true
+    path: /var/lib/docker/containers
+  hostFs:
+    enabled: true
+    path: /
+
+probes:
+  livenessPath: /
+  readinessPath: /
+  port: 13133
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  path: /metrics
+
+networkPolicy:
+  enabled: true
+  ingressFromNamespaces:
+    - platform-observability
+    - platform-ingestion
+    - platform-runtime
+    - platform-onboarding
+    - platform-identity
+    - platform-backend
+  egressTo:
+    - namespace: platform-otel-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: otel-collector-gateway
+      ports: [4317]
+
+rbac:
+  create: true
+  clusterRole: true
+  extraRules: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  runAsNonRoot: false
+  fsGroup: 0
+
+securityContext:
+  runAsUser: 0
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+    add: [DAC_READ_SEARCH]
+
+podLabels: {}
+podAnnotations: {}
+
+config: |
+  extensions:
+    health_check:
+      endpoint: 0.0.0.0:13133
+
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+    hostmetrics:
+      collection_interval: 30s
+      root_path: /hostfs
+      scrapers:
+        cpu: {}
+        memory: {}
+        disk: {}
+        load: {}
+        network: {}
+        filesystem:
+          exclude_mount_points:
+            mount_points: ["/dev/*", "/proc/*", "/sys/*", "/var/lib/docker/*", "/snap/*"]
+            match_type: regexp
+          exclude_fs_types:
+            fs_types: ["overlay", "tmpfs", "squashfs"]
+            match_type: strict
+    kubeletstats:
+      collection_interval: 30s
+      auth_type: serviceAccount
+      endpoint: ${env:K8S_NODE_NAME}:10250
+      insecure_skip_verify: true
+      metric_groups: [node, pod, container]
+    filelog:
+      include: [/var/log/pods/*/*/*.log]
+      start_at: end
+      include_file_path: true
+      include_file_name: false
+      operators:
+        - type: container
+          id: container-parser
+
+  processors:
+    memory_limiter:
+      check_interval: 1s
+      limit_percentage: 80
+      spike_limit_percentage: 25
+    batch:
+      send_batch_size: 1024
+      timeout: 1s
+    resource:
+      attributes:
+        - key: k8s.cluster.name
+          value: ${env:CLUSTER_NAME}
+          action: upsert
+        - key: k8s.node.name
+          value: ${env:K8S_NODE_NAME}
+          action: upsert
+
+  exporters:
+    otlp/gateway:
+      endpoint: ${env:OTEL_EXPORTER_OTLP_ENDPOINT}
+      tls:
+        insecure: ${env:OTEL_EXPORTER_OTLP_INSECURE}
+
+  service:
+    extensions: [health_check]
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [memory_limiter, resource, batch]
+        exporters: [otlp/gateway]
+      metrics:
+        receivers: [otlp, hostmetrics, kubeletstats]
+        processors: [memory_limiter, resource, batch]
+        exporters: [otlp/gateway]
+      logs:
+        receivers: [otlp, filelog]
+        processors: [memory_limiter, resource, batch]
+        exporters: [otlp/gateway]
+    telemetry:
+      logs:
+        level: info
+      metrics:
+        address: 0.0.0.0:8888

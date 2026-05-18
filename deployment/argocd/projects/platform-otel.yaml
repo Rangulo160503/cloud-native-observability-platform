@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-otel
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/owner: observability-engineering
+spec:
+  description: |
+    OpenTelemetry agent (DaemonSet) + gateway (Deployment). Highest blast
+    radius — restricted to observability engineering.
+  sourceRepos:
+    - https://github.com/<org>/platform-observability-runtime.git
+  destinations:
+    - server: '*'
+      namespace: platform-otel-system
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - name: deployer
+      policies:
+        - p, proj:platform-otel:deployer, applications, sync, platform-otel/*, allow
+      groups:
+        - observability-engineering

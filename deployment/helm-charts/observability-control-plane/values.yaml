@@ -1,0 +1,115 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: platform-observability-registry.localhost:5000/observability-control-plane
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 2
+
+service:
+  type: ClusterIP
+  port: 8083
+  appProtocol: http
+
+otlp:
+  exporterEndpoint: opentelemetry-collector-agent.platform-otel-system.svc.cluster.local:4317
+  insecure: true
+
+identity:
+  issuer: http://identity-runtime-gateway.platform-identity.svc.cluster.local:8084/realms/platform-runtime
+  audience: observability-control-plane
+  jwksPath: /protocol/openid-connect/certs
+
+upstream:
+  onboardingMetadataService:
+    endpoint: http://onboarding-metadata-service.platform-onboarding.svc.cluster.local:8081
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    cpu: 1000m
+    memory: 768Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  path: /metrics
+
+probes:
+  livenessPath: /healthz
+  readinessPath: /readyz
+  initialDelaySeconds: 10
+  periodSeconds: 10
+
+networkPolicy:
+  enabled: true
+  ingressFromNamespaces:
+    - platform-runtime
+    - platform-otel-system
+  egressTo:
+    - namespace: platform-otel-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: otel-collector-agent
+      ports: [4317]
+    - namespace: platform-identity
+      ports: [8084]
+    - namespace: platform-onboarding
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: onboarding-metadata-service
+      ports: [8081]
+
+rbac:
+  create: true
+  rules: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsUser: 65532
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+nodeSelector:
+  platform.runtime/tier: platform
+tolerations: []
+affinity: {}
+
+extraEnv: []
+podLabels: {}
+podAnnotations: {}
+
+config:
+  logLevel: info
+  uvicornWorkers: 2
+  alertEvaluationIntervalSeconds: 30
+  defaultSloWindowDays: 30

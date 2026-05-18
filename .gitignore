@@ -1,0 +1,86 @@
+# platform-observability-runtime — .gitignore
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# Secrets (never commit)
+*.pem
+*.key
+*.crt
+*.pfx
+*.env
+.env.*
+!.env.example
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.lock.hcl.bak
+.terraformrc
+terraform.rc
+
+# Helm
+charts/*.tgz
+**/charts/*.tgz
+**/Chart.lock
+
+# Kustomize build outputs
+**/.build/
+
+# Node / web
+node_modules/
+dist/
+build/
+.next/
+coverage/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env.venv
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Go
+bin/
+**/bin/
+vendor/
+*.test
+*.out
+
+# Docker
+.docker/
+
+# Kubeconfig dumps
+kubeconfig
+kubeconfig.*
+
+# ArgoCD CLI cache
+.argocd/
+
+# Agent tools artifacts (web-fetch caches)
+agent-tools/
+
+# Local-dev ephemeral
+local-dev/k3d/.kube/
+local-dev/.state/

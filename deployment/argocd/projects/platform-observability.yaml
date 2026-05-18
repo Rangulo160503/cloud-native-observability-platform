@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-observability
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/owner: platform-engineering
+spec:
+  description: |
+    Application services in the business layer: ingestion, onboarding,
+    routing, control-plane, cluster-runtime-observability.
+  sourceRepos:
+    - https://github.com/<org>/platform-observability-runtime.git
+  destinations:
+    - server: '*'
+      namespace: platform-observability
+    - server: '*'
+      namespace: platform-runtime
+    - server: '*'
+      namespace: platform-onboarding
+    - server: '*'
+      namespace: platform-ingestion
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - name: deployer
+      description: Sync + override permissions for observability-engineering.
+      policies:
+        - p, proj:platform-observability:deployer, applications, sync, platform-observability/*, allow
+        - p, proj:platform-observability:deployer, applications, override, platform-observability/*, allow
+      groups:
+        - observability-engineering

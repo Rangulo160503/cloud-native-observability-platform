@@ -1,0 +1,138 @@
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: quay.io/keycloak/keycloak
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 2
+
+command:
+  args: [start, --import-realm]
+
+service:
+  type: ClusterIP
+  httpPort: 8084
+  managementPort: 9000
+
+hostname:
+  value: identity-runtime-gateway.platform-identity.svc.cluster.local
+  strict: false
+  strictBackchannel: false
+
+db:
+  vendor: postgres
+  secretName: identity-runtime-gateway-db
+  secretKeyHost: host
+  secretKeyDatabase: database
+  secretKeyUsername: username
+  secretKeyPassword: password
+
+admin:
+  secretName: identity-runtime-gateway-admin
+  secretKeyUsername: username
+  secretKeyPassword: password
+
+realmImport:
+  enabled: true
+  configMapName: ""
+  files:
+    platform-runtime.json: |
+      {
+        "realm": "platform-runtime",
+        "enabled": true,
+        "displayName": "Platform Runtime"
+      }
+
+otlp:
+  exporterEndpoint: opentelemetry-collector-agent.platform-otel-system.svc.cluster.local:4317
+  insecure: true
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 768Mi
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  path: /metrics
+  port: management
+
+probes:
+  livenessPath: /health/live
+  readinessPath: /health/ready
+  startupPath: /health/started
+  startupFailureThreshold: 30
+
+networkPolicy:
+  enabled: true
+  ingressFromNamespaces:
+    - platform-ingestion
+    - platform-onboarding
+    - platform-runtime
+    - platform-observability
+    - platform-otel-system
+    - platform-backend
+  egressTo: []
+
+rbac:
+  create: true
+  rules: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  runAsUser: 1000
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+  capabilities:
+    drop: [ALL]
+
+nodeSelector:
+  platform.runtime/tier: platform
+tolerations: []
+affinity: {}
+
+extraEnv:
+  - name: KC_LOG
+    value: console
+  - name: KC_LOG_LEVEL
+    value: info
+  - name: KC_HEALTH_ENABLED
+    value: "true"
+  - name: KC_METRICS_ENABLED
+    value: "true"
+  - name: KC_HTTP_ENABLED
+    value: "true"
+  - name: KC_PROXY
+    value: edge
+
+podLabels: {}
+podAnnotations: {}

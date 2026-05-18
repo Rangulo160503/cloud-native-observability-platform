@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-backend
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/owner: observability-engineering
+spec:
+  description: |
+    Observability backend — acceptor/processor/writer/reader + Prometheus + Grafana.
+  sourceRepos:
+    - https://github.com/<org>/platform-observability-runtime.git
+  destinations:
+    - server: '*'
+      namespace: platform-backend
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+    - group: monitoring.coreos.com
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - name: deployer
+      policies:
+        - p, proj:platform-backend:deployer, applications, sync, platform-backend/*, allow
+      groups:
+        - observability-engineering
+        - sre

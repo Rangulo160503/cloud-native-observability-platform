@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: backend
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/layer: deployment
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - component: prometheus
+                  chart: prometheus-stack
+                - component: grafana
+                  chart: grafana
+                - component: otlp-backend
+                  chart: otlp-backend
+          - clusters:
+              selector:
+                matchLabels:
+                  platform.runtime/role: backend
+  template:
+    metadata:
+      name: '{{ .component }}-{{ index .metadata.labels "platform.runtime/env" }}-{{ .name }}'
+      labels:
+        app.kubernetes.io/name: '{{ .component }}'
+        app.kubernetes.io/part-of: platform-observability-runtime
+    spec:
+      project: platform-backend
+      source:
+        repoURL: https://github.com/<org>/platform-observability-runtime.git
+        targetRevision: main
+        path: 'backend/{{ .chart }}'
+      destination:
+        server: '{{ .server }}'
+        namespace: platform-backend
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

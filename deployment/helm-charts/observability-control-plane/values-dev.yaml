@@ -1,0 +1,15 @@
+replicaCount: 1
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+autoscaling:
+  enabled: false
+serviceMonitor:
+  enabled: false
+config:
+  logLevel: debug
+  uvicornWorkers: 1

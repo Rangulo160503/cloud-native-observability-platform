@@ -1,0 +1,18 @@
+apiVersion: v2
+name: otel-collector-gateway
+description: |
+  OpenTelemetry Collector deployed as a per-cluster Deployment. Receives OTLP
+  from the otel-collector-agent DaemonSets, runs centralized heavy processing
+  (k8sattributes, tail_sampling, batch), and fans out to backends
+  (otlp-backend acceptor, prometheus, loki).
+type: application
+version: 0.1.0
+appVersion: "0.111.0"
+maintainers:
+  - name: observability-engineering
+    email: observability-engineering@platform.invalid
+annotations:
+  platform.runtime/layer: observability
+  platform.runtime/tier: data-plane
+  platform.runtime/namespace: platform-otel-system
+  platform.runtime/workload-kind: Deployment

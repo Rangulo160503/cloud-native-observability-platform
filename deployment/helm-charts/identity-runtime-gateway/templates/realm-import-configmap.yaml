@@ -1,0 +1,13 @@
+{{- if and .Values.realmImport.enabled (eq .Values.realmImport.configMapName "") -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "irg.realmImportConfigMap" . }}
+  labels:
+    {{- include "irg.labels" . | nindent 4 }}
+data:
+{{- range $name, $contents := .Values.realmImport.files }}
+  {{ $name }}: |-
+{{ $contents | indent 4 }}
+{{- end }}
+{{- end }}

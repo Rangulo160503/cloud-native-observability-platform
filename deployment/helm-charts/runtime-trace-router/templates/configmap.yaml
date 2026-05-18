@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rtr.fullname" . }}-config
+  labels:
+    {{- include "rtr.labels" . | nindent 4 }}
+data:
+  log-level: {{ .Values.config.logLevel | quote }}
+  sampling-strategy: {{ .Values.config.samplingStrategy | quote }}
+  head-sampling-probability: {{ .Values.config.headSamplingProbability | quote }}
+  max-concurrent-streams: {{ .Values.config.maxConcurrentStreams | quote }}
+  otlp-exporter-endpoint: {{ .Values.otlp.exporterEndpoint | quote }}
+  identity-issuer: {{ .Values.identity.issuer | quote }}
+  identity-audience: {{ .Values.identity.audience | quote }}
+  identity-jwks-path: {{ .Values.identity.jwksPath | quote }}
+  downstream-otel-collector-gateway: {{ .Values.downstream.otelCollectorGateway.endpoint | quote }}

@@ -1,0 +1,43 @@
+replicaCount: 1
+
+command:
+  args: [start-dev, --import-realm]
+
+db:
+  vendor: dev-mem
+  secretName: ""
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 384Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  enabled: false
+serviceMonitor:
+  enabled: false
+
+hostname:
+  value: identity-runtime-gateway.platform-identity.svc.cluster.local
+  strict: false
+
+extraEnv:
+  - name: KC_LOG
+    value: console
+  - name: KC_LOG_LEVEL
+    value: debug
+  - name: KC_HEALTH_ENABLED
+    value: "true"
+  - name: KC_METRICS_ENABLED
+    value: "true"
+  - name: KC_HTTP_ENABLED
+    value: "true"
+  - name: KEYCLOAK_ADMIN
+    value: admin
+  - name: KEYCLOAK_ADMIN_PASSWORD
+    value: admin

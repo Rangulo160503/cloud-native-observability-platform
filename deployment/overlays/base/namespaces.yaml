@@ -1,0 +1,63 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-observability
+  labels:
+    platform.runtime/layer: application
+    platform.runtime/tier: control-plane
+    platform.runtime/owner: observability-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-ingestion
+  labels:
+    platform.runtime/layer: application
+    platform.runtime/tier: data-plane
+    platform.runtime/owner: observability-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-runtime
+  labels:
+    platform.runtime/layer: application
+    platform.runtime/tier: data-plane
+    platform.runtime/owner: platform-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-onboarding
+  labels:
+    platform.runtime/layer: application
+    platform.runtime/tier: control-plane
+    platform.runtime/owner: platform-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-identity
+  labels:
+    platform.runtime/layer: identity
+    platform.runtime/tier: control-plane
+    platform.runtime/owner: platform-security
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-otel-system
+  labels:
+    platform.runtime/layer: observability
+    platform.runtime/tier: data-plane
+    platform.runtime/owner: observability-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-backend
+  labels:
+    platform.runtime/layer: backend
+    platform.runtime/tier: data-plane
+    platform.runtime/owner: observability-engineering

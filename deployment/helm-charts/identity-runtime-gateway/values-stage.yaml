@@ -1,0 +1,15 @@
+replicaCount: 2
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+serviceMonitor:
+  enabled: true
+
+networkPolicy:
+  egressTo:
+    - namespace: platform-backend
+      ports: [5432]

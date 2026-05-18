@@ -1,0 +1,62 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform-services
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: platform-observability-runtime
+    platform.runtime/layer: deployment
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - service: telemetry-ingestion-gateway
+                  namespace: platform-ingestion
+                  chart: telemetry-ingestion-gateway
+                - service: onboarding-metadata-service
+                  namespace: platform-onboarding
+                  chart: onboarding-metadata-service
+                - service: runtime-trace-router
+                  namespace: platform-runtime
+                  chart: runtime-trace-router
+                - service: observability-control-plane
+                  namespace: platform-observability
+                  chart: observability-control-plane
+                - service: cluster-runtime-observability
+                  namespace: platform-observability
+                  chart: cluster-runtime-observability
+          - clusters:
+              selector:
+                matchLabels:
+                  platform.runtime/role: app
+  template:
+    metadata:
+      name: '{{ .service }}-{{ index .metadata.labels "platform.runtime/env" }}-{{ .name }}'
+      labels:
+        app.kubernetes.io/name: '{{ .service }}'
+        app.kubernetes.io/part-of: platform-observability-runtime
+        platform.runtime/env: '{{ index .metadata.labels "platform.runtime/env" }}'
+    spec:
+      project: platform-observability
+      source:
+        repoURL: https://github.com/<org>/platform-observability-runtime.git
+        targetRevision: main
+        path: 'deployment/helm-charts/{{ .chart }}'
+        helm:
+          valueFiles:
+            - 'values.yaml'
+            - 'values-{{ index .metadata.labels "platform.runtime/env" }}.yaml'
+      destination:
+        server: '{{ .server }}'
+        namespace: '{{ .namespace }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ApplyOutOfSyncOnly=true

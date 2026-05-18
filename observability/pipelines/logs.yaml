@@ -1,0 +1,79 @@
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317, max_recv_msg_size_mib: 16 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+
+  k8sattributes:
+    auth_type: serviceAccount
+    passthrough: false
+    extract:
+      metadata:
+        - k8s.namespace.name
+        - k8s.deployment.name
+        - k8s.pod.name
+        - k8s.node.name
+        - k8s.container.name
+      labels:
+        - tag_name: app.kubernetes.io/name
+          key: app.kubernetes.io/name
+          from: pod
+        - tag_name: platform.runtime/tier
+          key: platform.runtime/tier
+          from: pod
+
+  resource:
+    attributes:
+      - { key: k8s.cluster.name, value: "${env:CLUSTER_NAME}", action: upsert }
+      - { key: deployment.environment, value: "${env:DEPLOYMENT_ENVIRONMENT}", action: upsert }
+      - { key: cloud.provider, value: "${env:CLOUD_PROVIDER}", action: upsert }
+      - { key: cloud.region, value: "${env:CLOUD_REGION}", action: upsert }
+
+  transform/truncate:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - 'set(body, Substring(body, 0, 65536)) where Len(body) > 65536'
+
+  batch:
+    send_batch_size: 4096
+    send_batch_max_size: 8192
+    timeout: 5s
+
+exporters:
+  otlp/backend:
+    endpoint: ${env:BACKEND_OTLP_ENDPOINT}
+    tls:
+      insecure: ${env:BACKEND_OTLP_INSECURE}
+    sending_queue:
+      enabled: true
+      num_consumers: 8
+      queue_size: 5000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 60s
+      max_elapsed_time: 600s
+
+  loki:
+    endpoint: ${env:LOKI_ENDPOINT}
+    default_labels_enabled:
+      exporter: false
+      job: true
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, k8sattributes, resource, transform/truncate, batch]
+      exporters: [otlp/backend]
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888
